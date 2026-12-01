@@ -1,0 +1,5 @@
+# Programa compilado
+*.exe
+
+# Dados gerados ao executar o programa
+clientes.dat
