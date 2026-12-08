@@ -18,23 +18,26 @@ Cada cliente tem **CPF, nome, telefone de contato, e-mail e limite de compras**.
 ## Regras e validações
 
 - Não permite cadastrar dois clientes com o mesmo CPF.
-- Na alteração, o programa mostra um menu para escolher qual dado mudar (nome, telefone, e-mail ou limite). O CPF não aparece nesse menu, então não pode ser alterado.
-- Na exclusão, o programa pede confirmação (S/N) antes de apagar.
-- O programa avisa o erro quando:
-  - o CPF não tem 11 números (digite sem ponto e sem traço);
+- Na pesquisa, na alteração e na exclusão, o cliente é localizado pelo CPF. Apertar Enter sem digitar nada no CPF cancela a operação e volta ao menu.
+- Na alteração, um menu permite escolher qual dado mudar (nome, telefone, e-mail ou limite). O CPF não aparece nesse menu, então não pode ser alterado.
+- Na exclusão e ao sair, o programa pede confirmação (S/N).
+- O programa avisa o erro e pede de novo quando:
+  - o CPF não tem 11 números (pode ser digitado com ou sem ponto e traço);
+  - os dígitos verificadores do CPF não conferem, ou todos os números são iguais;
   - o CPF já está cadastrado ou não é encontrado;
-  - o nome fica em branco;
-  - o e-mail não tem um `@` e um `.` depois dele;
-  - o limite de compras é negativo ou não é número (use ponto decimal, ex.: 1500.50);
-  - a opção do menu não existe;
-  - o cadastro está cheio (máximo de 100 clientes) ou o arquivo não pode ser gravado.
+  - o nome está vazio ou tem números;
+  - o telefone tem caracteres inválidos ou não tem de 8 a 13 números;
+  - o e-mail tem espaços, não tem exatamente um `@`, ou não tem um `.` no domínio;
+  - o limite de compras não é número ou está fora da faixa de 0 a 1.000.000 (aceita vírgula ou ponto decimal);
+  - a opção do menu não existe (inclusive letras ou números seguidos de letras);
+  - a resposta de confirmação não é S nem N.
+- Também avisa quando o cadastro está vazio ou cheio (máximo de 100 clientes), quando o texto digitado passa do tamanho máximo, quando não é possível gravar o arquivo, e quando o arquivo de dados está corrompido.
 
 ## Organização do código
 
 - **Registro (`struct`):** `struct Cliente` guarda os dados de um cliente. Os clientes ficam no vetor `cadastro`, e a variável `qtd` diz quantos estão cadastrados.
-- **Funções:** cada operação do CRUD tem a sua (`cadastrarCliente`, `consultarTodos`, `consultarPorCPF`, `editarCliente`, `removerCliente`), além de funções de leitura (`lerLinha`, `lerNome`, `lerEmail`, `lerLimite`), validação (`validarCPF`, `validarEmail`) e busca (`buscarPorCPF`).
+- **Funções:** cada operação do CRUD tem a sua (`cadastrarCliente`, `consultarTodos`, `consultarPorCPF`, `editarCliente`, `removerCliente`), além de funções de leitura, validação, busca e gravação.
 - **Arquivo:** os dados são gravados no arquivo de texto `clientes.txt` a cada alteração e lidos quando o programa abre. A primeira linha guarda a quantidade de clientes, e depois vem um dado por linha.
-- **Comentários:** o código tem comentários explicando o que cada parte faz.
 
 ## Como compilar e executar
 
