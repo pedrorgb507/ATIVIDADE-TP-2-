@@ -1,403 +1,570 @@
 /*
- * ATIVIDADE TP 2 - CRUD de Cadastro de Clientes
- *
- * CRUD = Create (criar), Read (ler), Update (atualizar) e Delete (apagar).
- *
- * O programa permite:
- *   - Inserir um cliente
- *   - Consultar todos os clientes
- *   - Pesquisar um cliente pelo CPF
- *   - Alterar os dados de um cliente
- *   - Excluir um cliente
- *
- * Os clientes ficam guardados em um vetor de struct e tambem sao salvos
- * no arquivo "clientes.dat", para nao se perderem quando o programa fecha.
- */
+   ATIVIDADE TP 2 - CRUD de Cadastro de Clientes
 
-#include <stdio.h>    // printf, scanf, arquivos (fopen, fwrite, fread...)
-#include <string.h>   // strlen, strcmp, strchr
-#include <ctype.h>    // isdigit
+   CRUD = Create (criar), Read (ler), Update (atualizar) e Delete (apagar)
 
-// Quantidade maxima de clientes que o cadastro aceita
-#define MAX 100
+   O programa deixa o usuario:
+   - inserir um cliente
+   - consultar todos os clientes
+   - pesquisar um cliente pelo CPF
+   - alterar os dados de um cliente
+   - excluir um cliente
 
-// Registro (struct) com os dados de um cliente
-struct Cliente {
-    char cpf[12];        // 11 numeros + 1 posicao para o '\0'
-    char nome[60];
+   Os clientes ficam guardados em um vetor de struct e tambem sao
+   gravados no arquivo "clientes.txt" para nao sumirem quando o programa fecha.
+*/
+
+#include <stdio.h>
+#include <string.h>
+
+/* Registro (struct) com os dados de cada cliente */
+struct Cliente
+{
+    char cpf[12];        /* 11 numeros + o '\0' do final */
+    char nome[80];
     char telefone[20];
-    char email[60];
-    float limite;        // limite de compras em reais
+    char email[80];
+    float limite;        /* limite de compras em reais */
 };
 
-// Vetor que guarda todos os clientes e a quantidade cadastrada ate agora
-struct Cliente clientes[MAX];
-int quantidade = 0;
+/* Vetor onde ficam os clientes e a quantidade que ja foi cadastrada */
+struct Cliente cadastro[100];
+int qtd = 0;
 
 
-/* ===================== FUNCOES AUXILIARES ===================== */
+/* ----------------- FUNCOES DE APOIO ----------------- */
 
-// Limpa o que sobrou no teclado (buffer) depois de um scanf.
-// Isso evita que um Enter ou uma letra "sobrando" atrapalhe a proxima leitura.
-void limparBuffer() {
+/* Joga fora o que sobrou digitado no teclado ate o ENTER.
+   Usado depois do scanf, que deixa o ENTER "sobrando". */
+void limparBuffer()
+{
     int c;
-    while ((c = getchar()) != '\n' && c != EOF) {
-        // so vai lendo e descartando os caracteres ate o fim da linha
+    c = getchar();
+    while (c != '\n' && c != EOF)
+    {
+        c = getchar();
     }
 }
 
-// Verifica se o CPF tem exatamente 11 caracteres e se todos sao numeros.
-// Retorna 1 se for valido e 0 se nao for.
-int cpfValido(char cpf[]) {
+/* Le uma linha inteira do teclado com fgets.
+   O fgets guarda o ENTER no final do texto, entao a gente tira ele.
+   Se a pessoa digitou mais do que cabe, o resto e descartado. */
+void lerLinha(char texto[], int tamanho)
+{
+    int fim;
+    fgets(texto, tamanho, stdin);
+    fim = strlen(texto) - 1;
+
+    if (fim >= 0 && texto[fim] == '\n')
+    {
+        texto[fim] = '\0';      /* troca o ENTER pelo fim do texto */
+    }
+    else
+    {
+        limparBuffer();         /* digitou demais: descarta o que sobrou */
+    }
+}
+
+/* Confere se o CPF tem 11 caracteres e se todos sao numeros.
+   Devolve 1 se estiver certo e 0 se estiver errado. */
+int validarCPF(char cpf[])
+{
     int i;
 
-    if (strlen(cpf) != 11) {
+    if (strlen(cpf) != 11)
+    {
         return 0;
     }
 
-    for (i = 0; i < 11; i++) {
-        if (!isdigit(cpf[i])) {   // isdigit diz se o caractere e um numero
+    i = 0;
+    while (i < 11)
+    {
+        if (cpf[i] < '0' || cpf[i] > '9')   /* nao e um numero */
+        {
             return 0;
+        }
+        i = i + 1;
+    }
+
+    return 1;
+}
+
+/* Confere se o e-mail tem exatamente um '@' e um '.' depois dele.
+   Devolve 1 se estiver certo e 0 se estiver errado. */
+int validarEmail(char email[])
+{
+    int i;
+    int arrobas = 0;
+    int posArroba = -1;
+    int temPonto = 0;
+
+    for (i = 0; i < strlen(email); i = i + 1)
+    {
+        if (email[i] == '@')
+        {
+            arrobas = arrobas + 1;
+            posArroba = i;
+        }
+        else if (email[i] == '.' && posArroba != -1 && i > posArroba + 1)
+        {
+            temPonto = 1;   /* achou um ponto depois do '@' */
         }
     }
 
-    return 1;
+    /* precisa ter 1 '@' so, algo antes dele e um ponto depois */
+    if (arrobas == 1 && posArroba > 0 && temPonto == 1)
+    {
+        return 1;
+    }
+    return 0;
 }
 
-// Verifica se o e-mail tem um '@' e um '.' depois dele.
-// Retorna 1 se for valido e 0 se nao for.
-int emailValido(char email[]) {
-    char *arroba = strchr(email, '@');   // procura o '@' dentro do texto
+/* Le o limite de compras e so aceita numero maior ou igual a zero */
+float lerLimite()
+{
+    float valor;
+    int leu;
 
-    if (arroba == NULL) {
-        return 0;                        // nao tem '@'
+    printf("Limite de compras (R$): ");
+    leu = scanf("%f", &valor);     /* scanf devolve 1 quando consegue ler o numero */
+    limparBuffer();
+
+    while (leu != 1 || valor < 0)
+    {
+        printf("Erro: digite um numero maior ou igual a zero (ex: 1500.50).\n");
+        printf("Limite de compras (R$): ");
+        leu = scanf("%f", &valor);
+        limparBuffer();
     }
-    if (strchr(arroba, '.') == NULL) {
-        return 0;                        // nao tem '.' depois do '@'
-    }
-    return 1;
+
+    return valor;
 }
 
-// Procura um cliente pelo CPF no vetor.
-// Retorna a posicao dele no vetor, ou -1 se nao encontrar.
-int buscarCliente(char cpf[]) {
+/* Le o e-mail e repete ate a pessoa digitar um e-mail valido */
+void lerEmail(char email[], int tamanho)
+{
+    printf("E-mail: ");
+    lerLinha(email, tamanho);
+
+    while (validarEmail(email) == 0)
+    {
+        printf("Erro: e-mail invalido. Exemplo certo: nome@gmail.com\n");
+        printf("E-mail: ");
+        lerLinha(email, tamanho);
+    }
+}
+
+/* Le o nome e nao deixa ficar em branco */
+void lerNome(char nome[], int tamanho)
+{
+    printf("Nome: ");
+    lerLinha(nome, tamanho);
+
+    while (strlen(nome) == 0)
+    {
+        printf("Erro: o nome nao pode ficar vazio.\n");
+        printf("Nome: ");
+        lerLinha(nome, tamanho);
+    }
+}
+
+/* Procura o CPF no vetor.
+   Devolve a posicao do cliente ou -1 se nao achar. */
+int buscarPorCPF(char cpf[])
+{
     int i;
-
-    for (i = 0; i < quantidade; i++) {
-        if (strcmp(clientes[i].cpf, cpf) == 0) {   // strcmp devolve 0 quando os textos sao iguais
+    for (i = 0; i < qtd; i = i + 1)
+    {
+        if (strcmp(cadastro[i].cpf, cpf) == 0)   /* strcmp da 0 quando os textos sao iguais */
+        {
             return i;
         }
     }
-
     return -1;
 }
 
-// Le um CPF do teclado e so aceita quando ele for valido
-void lerCPF(char cpf[]) {
-    char texto[30];   // texto maior que o CPF, para caber se o usuario digitar demais
+/* Pede um CPF e ja confere se ele e valido.
+   Devolve a posicao do cliente, -1 se nao achar, ou -2 se o CPF for invalido. */
+int pedirCPFeBuscar(char cpf[], int tamanho)
+{
+    printf("CPF (so os 11 numeros): ");
+    lerLinha(cpf, tamanho);
 
-    do {
-        printf("CPF (somente numeros): ");
-        scanf(" %29[^\n]", texto);   // le a linha inteira (ate o Enter)
-        limparBuffer();
-
-        if (cpfValido(texto)) {
-            strcpy(cpf, texto);
-            return;
-        }
-        printf("ERRO: CPF invalido! Digite os 11 numeros, sem ponto e sem traco.\n");
-    } while (1);
-}
-
-// Le nome, telefone, e-mail e limite de um cliente (usado na insercao e na alteracao)
-void lerDados(struct Cliente *c) {
-    // Nome: o " " antes do % faz o scanf ignorar Enters que sobraram
-    printf("Nome: ");
-    scanf(" %59[^\n]", c->nome);
-    limparBuffer();
-
-    printf("Telefone: ");
-    scanf(" %19[^\n]", c->telefone);
-    limparBuffer();
-
-    // E-mail: repete enquanto o usuario digitar um e-mail invalido
-    do {
-        printf("E-mail: ");
-        scanf(" %59[^\n]", c->email);
-        limparBuffer();
-
-        if (!emailValido(c->email)) {
-            printf("ERRO: e-mail invalido! Exemplo: nome@email.com\n");
-        }
-    } while (!emailValido(c->email));
-
-    // Limite: o scanf devolve 1 quando consegue ler um numero.
-    // Se o usuario digitar letras ou um numero negativo, pede de novo.
-    int leuNumero;
-    do {
-        printf("Limite de compras (R$): ");
-        leuNumero = scanf("%f", &c->limite);
-        limparBuffer();
-
-        if (leuNumero != 1 || c->limite < 0) {
-            printf("ERRO: digite um valor numerico maior ou igual a zero (ex: 1500.00).\n");
-        }
-    } while (leuNumero != 1 || c->limite < 0);
-}
-
-// Mostra na tela todos os dados de um cliente
-void mostrarCliente(struct Cliente c) {
-    printf("CPF.......: %s\n", c.cpf);
-    printf("Nome......: %s\n", c.nome);
-    printf("Telefone..: %s\n", c.telefone);
-    printf("E-mail....: %s\n", c.email);
-    printf("Limite....: R$ %.2f\n", c.limite);
-}
-
-
-/* ===================== ARQUIVO ===================== */
-
-// Grava a quantidade e todos os clientes no arquivo "clientes.dat"
-void salvarArquivo() {
-    FILE *arquivo = fopen("clientes.dat", "wb");   // "wb" = escrever em modo binario
-
-    if (arquivo == NULL) {
-        printf("ERRO: nao foi possivel salvar os dados no arquivo!\n");
-        return;
+    if (validarCPF(cpf) == 0)
+    {
+        printf("Erro: CPF invalido. Digite 11 numeros, sem ponto e sem traco.\n");
+        return -2;
     }
 
-    fwrite(&quantidade, sizeof(int), 1, arquivo);                          // primeiro a quantidade
-    fwrite(clientes, sizeof(struct Cliente), quantidade, arquivo);         // depois os clientes
-    fclose(arquivo);
+    return buscarPorCPF(cpf);
 }
 
-// Le os clientes do arquivo quando o programa comeca
-void carregarArquivo() {
-    FILE *arquivo = fopen("clientes.dat", "rb");   // "rb" = ler em modo binario
-
-    if (arquivo == NULL) {
-        // Arquivo ainda nao existe (primeira vez que o programa roda). Comeca vazio.
-        quantidade = 0;
-        return;
-    }
-
-    fread(&quantidade, sizeof(int), 1, arquivo);
-
-    // Protecao: se o numero lido nao faz sentido, o arquivo esta com problema
-    if (quantidade < 0 || quantidade > MAX) {
-        printf("AVISO: arquivo de dados com problema. O cadastro vai comecar vazio.\n");
-        quantidade = 0;
-    } else {
-        fread(clientes, sizeof(struct Cliente), quantidade, arquivo);
-    }
-
-    fclose(arquivo);
+/* Mostra na tela os dados do cliente que esta na posicao p */
+void imprimirCliente(int p)
+{
+    printf("CPF ......: %s\n", cadastro[p].cpf);
+    printf("Nome .....: %s\n", cadastro[p].nome);
+    printf("Telefone .: %s\n", cadastro[p].telefone);
+    printf("E-mail ...: %s\n", cadastro[p].email);
+    printf("Limite ...: R$ %.2f\n", cadastro[p].limite);
 }
 
 
-/* ===================== OPERACOES DO CRUD ===================== */
+/* ----------------- ARQUIVO ----------------- */
 
-// CREATE: insere um novo cliente no cadastro
-void inserirCliente() {
-    struct Cliente novo;
-
-    printf("\n--- INSERIR CLIENTE ---\n");
-
-    // Verifica se ainda tem espaco no vetor
-    if (quantidade == MAX) {
-        printf("ERRO: o cadastro esta cheio!\n");
-        return;
-    }
-
-    lerCPF(novo.cpf);
-
-    // Nao deixa cadastrar o mesmo CPF duas vezes
-    if (buscarCliente(novo.cpf) != -1) {
-        printf("ERRO: ja existe um cliente com esse CPF!\n");
-        return;
-    }
-
-    lerDados(&novo);
-
-    // Coloca o novo cliente na proxima posicao livre do vetor
-    clientes[quantidade] = novo;
-    quantidade++;
-
-    salvarArquivo();
-    printf("Cliente cadastrado com sucesso!\n");
-}
-
-// READ: mostra todos os clientes cadastrados
-void listarClientes() {
+/* Grava todos os clientes no arquivo de texto.
+   Primeiro vai a quantidade de clientes e depois os dados de cada um,
+   um dado por linha. */
+void gravarArquivo()
+{
+    FILE *arq;
     int i;
 
-    printf("\n--- LISTA DE CLIENTES ---\n");
-
-    if (quantidade == 0) {
-        printf("Nenhum cliente cadastrado.\n");
+    arq = fopen("clientes.txt", "w");     /* "w" = escrever (apaga o que tinha) */
+    if (arq == NULL)
+    {
+        printf("Erro: nao foi possivel gravar o arquivo clientes.txt.\n");
         return;
     }
 
-    for (i = 0; i < quantidade; i++) {
-        printf("\nCliente %d:\n", i + 1);
-        mostrarCliente(clientes[i]);
+    fprintf(arq, "%d\n", qtd);
+    for (i = 0; i < qtd; i = i + 1)
+    {
+        fprintf(arq, "%s\n", cadastro[i].cpf);
+        fprintf(arq, "%s\n", cadastro[i].nome);
+        fprintf(arq, "%s\n", cadastro[i].telefone);
+        fprintf(arq, "%s\n", cadastro[i].email);
+        fprintf(arq, "%.2f\n", cadastro[i].limite);
     }
 
-    printf("\nTotal de clientes: %d\n", quantidade);
+    fclose(arq);
 }
 
-// READ: procura e mostra um cliente pelo CPF
-void pesquisarCliente() {
-    char cpf[12];
-    int posicao;
+/* Tira o ENTER do final de uma linha lida do arquivo */
+void tirarEnterDaLinha(char linha[])
+{
+    int fim = strlen(linha) - 1;
+    if (fim >= 0 && linha[fim] == '\n')
+    {
+        linha[fim] = '\0';
+    }
+}
 
-    printf("\n--- PESQUISAR CLIENTE ---\n");
+/* Le os clientes que estao no arquivo quando o programa abre */
+void lerArquivo()
+{
+    FILE *arq;
+    char linha[100];
+    int total;
+    int i;
 
-    if (quantidade == 0) {
-        printf("ERRO: nenhum cliente cadastrado.\n");
+    arq = fopen("clientes.txt", "r");     /* "r" = ler */
+    if (arq == NULL)
+    {
+        return;   /* o arquivo ainda nao existe: e a primeira vez que o programa roda */
+    }
+
+    /* primeira linha = quantos clientes tem no arquivo */
+    if (fgets(linha, 100, arq) == NULL)
+    {
+        fclose(arq);
+        return;
+    }
+    sscanf(linha, "%d", &total);
+
+    if (total < 0 || total > 100)
+    {
+        printf("Aviso: o arquivo clientes.txt esta com problema. Comecando vazio.\n");
+        fclose(arq);
         return;
     }
 
-    lerCPF(cpf);
-    posicao = buscarCliente(cpf);
+    /* le os 5 dados de cada cliente, na mesma ordem em que foram gravados */
+    for (i = 0; i < total; i = i + 1)
+    {
+        fgets(linha, 100, arq);
+        tirarEnterDaLinha(linha);
+        strcpy(cadastro[i].cpf, linha);
 
-    if (posicao == -1) {
-        printf("ERRO: cliente nao encontrado!\n");
-    } else {
+        fgets(linha, 100, arq);
+        tirarEnterDaLinha(linha);
+        strcpy(cadastro[i].nome, linha);
+
+        fgets(linha, 100, arq);
+        tirarEnterDaLinha(linha);
+        strcpy(cadastro[i].telefone, linha);
+
+        fgets(linha, 100, arq);
+        tirarEnterDaLinha(linha);
+        strcpy(cadastro[i].email, linha);
+
+        fgets(linha, 100, arq);
+        sscanf(linha, "%f", &cadastro[i].limite);   /* transforma o texto em numero */
+    }
+
+    qtd = total;
+    fclose(arq);
+}
+
+
+/* ----------------- OPERACOES DO CRUD ----------------- */
+
+/* CREATE - cadastra um cliente novo */
+void cadastrarCliente()
+{
+    char cpf[30];
+
+    printf("\n>>> CADASTRAR CLIENTE <<<\n");
+
+    if (qtd == 100)
+    {
+        printf("Erro: o cadastro ja tem 100 clientes, nao cabe mais nenhum.\n");
+        return;
+    }
+
+    /* pedirCPFeBuscar devolve -1 quando o CPF e valido e ainda nao existe */
+    if (pedirCPFeBuscar(cpf, 30) != -1)
+    {
+        if (validarCPF(cpf) == 1)
+        {
+            printf("Erro: esse CPF ja esta cadastrado.\n");
+        }
+        return;
+    }
+
+    /* os dados vao direto para a proxima posicao livre do vetor (posicao qtd) */
+    strcpy(cadastro[qtd].cpf, cpf);
+    lerNome(cadastro[qtd].nome, 80);
+
+    printf("Telefone: ");
+    lerLinha(cadastro[qtd].telefone, 20);
+
+    lerEmail(cadastro[qtd].email, 80);
+    cadastro[qtd].limite = lerLimite();
+
+    qtd = qtd + 1;      /* so conta o cliente depois que tudo foi preenchido */
+    gravarArquivo();
+
+    printf("Cliente cadastrado!\n");
+}
+
+/* READ - mostra todos os clientes */
+void consultarTodos()
+{
+    int i;
+
+    printf("\n>>> TODOS OS CLIENTES <<<\n");
+
+    if (qtd == 0)
+    {
+        printf("O cadastro esta vazio.\n");
+        return;
+    }
+
+    for (i = 0; i < qtd; i = i + 1)
+    {
+        printf("\n[Cliente %d]\n", i + 1);
+        imprimirCliente(i);
+    }
+
+    printf("\nQuantidade de clientes: %d\n", qtd);
+}
+
+/* READ - mostra um cliente procurando pelo CPF */
+void consultarPorCPF()
+{
+    char cpf[30];
+    int p;
+
+    printf("\n>>> PESQUISAR POR CPF <<<\n");
+
+    p = pedirCPFeBuscar(cpf, 30);
+
+    if (p == -1)
+    {
+        printf("Erro: nenhum cliente com esse CPF.\n");
+    }
+    else if (p >= 0)
+    {
         printf("\n");
-        mostrarCliente(clientes[posicao]);
+        imprimirCliente(p);
     }
+    /* se p for -2 a mensagem de CPF invalido ja apareceu */
 }
 
-// UPDATE: altera os dados de um cliente (menos o CPF)
-void alterarCliente() {
-    char cpf[12];
-    int posicao;
+/* UPDATE - altera um dado do cliente. O CPF nao pode ser mudado. */
+void editarCliente()
+{
+    char cpf[30];
+    int p;
+    int campo;
 
-    printf("\n--- ALTERAR CLIENTE ---\n");
+    printf("\n>>> ALTERAR CLIENTE <<<\n");
 
-    if (quantidade == 0) {
-        printf("ERRO: nenhum cliente cadastrado.\n");
+    p = pedirCPFeBuscar(cpf, 30);
+    if (p == -1)
+    {
+        printf("Erro: nenhum cliente com esse CPF.\n");
+        return;
+    }
+    if (p == -2)
+    {
         return;
     }
 
-    // Primeiro procura o cliente pelo CPF
-    lerCPF(cpf);
-    posicao = buscarCliente(cpf);
+    /* fica perguntando o que alterar ate a pessoa escolher 0 */
+    campo = -1;
+    while (campo != 0)
+    {
+        printf("\nDados do cliente:\n");
+        imprimirCliente(p);
 
-    if (posicao == -1) {
-        printf("ERRO: cliente nao encontrado!\n");
-        return;
-    }
+        printf("\nO que voce quer alterar? (o CPF nao pode ser alterado)\n");
+        printf("1- Nome\n");
+        printf("2- Telefone\n");
+        printf("3- E-mail\n");
+        printf("4- Limite de compras\n");
+        printf("0- Terminar alteracao\n");
+        printf("Opcao: ");
 
-    printf("\nDados atuais:\n");
-    mostrarCliente(clientes[posicao]);
-
-    // Le os novos dados direto no cliente encontrado.
-    // O CPF nao e pedido de novo, entao ele continua o mesmo.
-    printf("\nDigite os novos dados (o CPF nao pode ser alterado):\n");
-    lerDados(&clientes[posicao]);
-
-    salvarArquivo();
-    printf("Dados alterados com sucesso!\n");
-}
-
-// DELETE: exclui um cliente do cadastro
-void excluirCliente() {
-    char cpf[12];
-    char resposta;
-    int posicao, i;
-
-    printf("\n--- EXCLUIR CLIENTE ---\n");
-
-    if (quantidade == 0) {
-        printf("ERRO: nenhum cliente cadastrado.\n");
-        return;
-    }
-
-    // Procura o cliente pelo CPF
-    lerCPF(cpf);
-    posicao = buscarCliente(cpf);
-
-    if (posicao == -1) {
-        printf("ERRO: cliente nao encontrado!\n");
-        return;
-    }
-
-    mostrarCliente(clientes[posicao]);
-
-    // Pede confirmacao antes de apagar
-    printf("Tem certeza que deseja excluir? (S/N): ");
-    scanf(" %c", &resposta);
-    limparBuffer();
-
-    if (resposta != 'S' && resposta != 's') {
-        printf("Exclusao cancelada.\n");
-        return;
-    }
-
-    // Para apagar, "puxa" todos os clientes que estao depois dele uma posicao para tras.
-    // Assim o cliente excluido e sobrescrito e o vetor nao fica com buraco.
-    for (i = posicao; i < quantidade - 1; i++) {
-        clientes[i] = clientes[i + 1];
-    }
-    quantidade--;
-
-    salvarArquivo();
-    printf("Cliente excluido com sucesso!\n");
-}
-
-
-/* ===================== PROGRAMA PRINCIPAL ===================== */
-
-int main() {
-    int opcao;
-
-    // Carrega os clientes que ja estavam salvos no arquivo
-    carregarArquivo();
-
-    // O menu se repete ate o usuario escolher 0 (sair)
-    do {
-        printf("\n===== CADASTRO DE CLIENTES =====\n");
-        printf("1 - Inserir cliente\n");
-        printf("2 - Consultar todos os clientes\n");
-        printf("3 - Pesquisar cliente por CPF\n");
-        printf("4 - Alterar dados de um cliente\n");
-        printf("5 - Excluir cliente\n");
-        printf("0 - Sair\n");
-        printf("Escolha uma opcao: ");
-
-        // Se o usuario digitar uma letra, o scanf nao consegue ler e devolve 0.
-        // Nesse caso colocamos -1 na opcao para cair no "opcao invalida".
-        if (scanf("%d", &opcao) != 1) {
-            opcao = -1;
+        if (scanf("%d", &campo) != 1)
+        {
+            campo = -1;     /* digitou letra */
         }
         limparBuffer();
 
-        // Chama a funcao correspondente a opcao escolhida
-        switch (opcao) {
-            case 1:
-                inserirCliente();
-                break;
-            case 2:
-                listarClientes();
-                break;
-            case 3:
-                pesquisarCliente();
-                break;
-            case 4:
-                alterarCliente();
-                break;
-            case 5:
-                excluirCliente();
-                break;
-            case 0:
-                printf("Saindo do programa...\n");
-                break;
-            default:
-                printf("ERRO: opcao invalida! Escolha um numero de 0 a 5.\n");
+        if (campo == 1)
+        {
+            lerNome(cadastro[p].nome, 80);
         }
-    } while (opcao != 0);
+        else if (campo == 2)
+        {
+            printf("Telefone: ");
+            lerLinha(cadastro[p].telefone, 20);
+        }
+        else if (campo == 3)
+        {
+            lerEmail(cadastro[p].email, 80);
+        }
+        else if (campo == 4)
+        {
+            cadastro[p].limite = lerLimite();
+        }
+        else if (campo != 0)
+        {
+            printf("Erro: opcao invalida.\n");
+        }
+
+        if (campo >= 1 && campo <= 4)
+        {
+            gravarArquivo();
+            printf("Dado alterado!\n");
+        }
+    }
+}
+
+/* DELETE - apaga um cliente do cadastro */
+void removerCliente()
+{
+    char cpf[30];
+    char resposta[10];
+    int p;
+    int i;
+
+    printf("\n>>> EXCLUIR CLIENTE <<<\n");
+
+    p = pedirCPFeBuscar(cpf, 30);
+    if (p == -1)
+    {
+        printf("Erro: nenhum cliente com esse CPF.\n");
+        return;
+    }
+    if (p == -2)
+    {
+        return;
+    }
+
+    imprimirCliente(p);
+    printf("Confirma a exclusao? (S/N): ");
+    lerLinha(resposta, 10);
+
+    if (resposta[0] == 'S' || resposta[0] == 's')
+    {
+        /* cada cliente depois dele anda uma casa para tras,
+           assim o excluido some e nao fica buraco no vetor */
+        for (i = p; i < qtd - 1; i = i + 1)
+        {
+            cadastro[i] = cadastro[i + 1];
+        }
+        qtd = qtd - 1;
+
+        gravarArquivo();
+        printf("Cliente excluido!\n");
+    }
+    else
+    {
+        printf("O cliente nao foi excluido.\n");
+    }
+}
+
+
+/* ----------------- MENU PRINCIPAL ----------------- */
+
+int main()
+{
+    int escolha = -1;
+
+    lerArquivo();   /* carrega o que ja estava salvo */
+
+    while (escolha != 0)
+    {
+        printf("\n*********************************\n");
+        printf("*     CADASTRO DE CLIENTES      *\n");
+        printf("*********************************\n");
+        printf("1- Cadastrar cliente\n");
+        printf("2- Consultar todos os clientes\n");
+        printf("3- Pesquisar cliente pelo CPF\n");
+        printf("4- Alterar dados do cliente\n");
+        printf("5- Excluir cliente\n");
+        printf("0- Sair\n");
+        printf("Sua escolha: ");
+
+        /* se digitar letra o scanf nao le nada e devolve 0 */
+        if (scanf("%d", &escolha) != 1)
+        {
+            escolha = -1;
+        }
+        limparBuffer();
+
+        if (escolha == 1)
+        {
+            cadastrarCliente();
+        }
+        else if (escolha == 2)
+        {
+            consultarTodos();
+        }
+        else if (escolha == 3)
+        {
+            consultarPorCPF();
+        }
+        else if (escolha == 4)
+        {
+            editarCliente();
+        }
+        else if (escolha == 5)
+        {
+            removerCliente();
+        }
+        else if (escolha == 0)
+        {
+            printf("Programa encerrado.\n");
+        }
+        else
+        {
+            printf("Erro: escolha um numero de 0 a 5.\n");
+        }
+    }
 
     return 0;
 }

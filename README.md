@@ -18,21 +18,23 @@ Cada cliente tem **CPF, nome, telefone de contato, e-mail e limite de compras**.
 ## Regras e validações
 
 - Não permite cadastrar dois clientes com o mesmo CPF.
-- Na alteração e na exclusão, o cliente é localizado pelo CPF.
-- Na alteração, o programa mostra os dados atuais e pede nome, telefone, e-mail e limite de novo. O CPF não é pedido, então não muda.
+- Na alteração, o programa mostra um menu para escolher qual dado mudar (nome, telefone, e-mail ou limite). O CPF não aparece nesse menu, então não pode ser alterado.
 - Na exclusão, o programa pede confirmação (S/N) antes de apagar.
-- O programa avisa e pede de novo quando:
+- O programa avisa o erro quando:
   - o CPF não tem 11 números (digite sem ponto e sem traço);
-  - o e-mail não tem `@` e `.`;
-  - o limite de compras é negativo ou não é número (use ponto decimal, ex.: 1500.50).
-- Também avisa quando a opção do menu não existe, o cliente não é encontrado, o cadastro está vazio ou cheio (máximo de 100 clientes), ou não é possível salvar o arquivo de dados.
+  - o CPF já está cadastrado ou não é encontrado;
+  - o nome fica em branco;
+  - o e-mail não tem um `@` e um `.` depois dele;
+  - o limite de compras é negativo ou não é número (use ponto decimal, ex.: 1500.50);
+  - a opção do menu não existe;
+  - o cadastro está cheio (máximo de 100 clientes) ou o arquivo não pode ser gravado.
 
 ## Organização do código
 
-- **Registro (`struct`):** `struct Cliente` guarda os dados de um cliente. Os clientes ficam no vetor `clientes`, e a variável `quantidade` diz quantos estão cadastrados.
-- **Funções:** cada operação do CRUD tem a sua (`inserirCliente`, `listarClientes`, `pesquisarCliente`, `alterarCliente`, `excluirCliente`), além de funções de busca (`buscarCliente`), leitura (`lerCPF`, `lerDados`) e validação (`cpfValido`, `emailValido`).
+- **Registro (`struct`):** `struct Cliente` guarda os dados de um cliente. Os clientes ficam no vetor `cadastro`, e a variável `qtd` diz quantos estão cadastrados.
+- **Funções:** cada operação do CRUD tem a sua (`cadastrarCliente`, `consultarTodos`, `consultarPorCPF`, `editarCliente`, `removerCliente`), além de funções de leitura (`lerLinha`, `lerNome`, `lerEmail`, `lerLimite`), validação (`validarCPF`, `validarEmail`) e busca (`buscarPorCPF`).
+- **Arquivo:** os dados são gravados no arquivo de texto `clientes.txt` a cada alteração e lidos quando o programa abre. A primeira linha guarda a quantidade de clientes, e depois vem um dado por linha.
 - **Comentários:** o código tem comentários explicando o que cada parte faz.
-- **Persistência:** os dados são gravados no arquivo `clientes.dat` a cada alteração e carregados quando o programa abre.
 
 ## Como compilar e executar
 
