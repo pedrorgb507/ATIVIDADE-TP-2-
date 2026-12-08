@@ -19,19 +19,19 @@ Cada cliente tem **CPF, nome, telefone de contato, e-mail e limite de compras**.
 
 - Não permite cadastrar dois clientes com o mesmo CPF.
 - Na alteração e na exclusão, o cliente é localizado pelo CPF.
-- Na alteração, o CPF é mantido. Apertar Enter sem digitar nada mantém o valor atual do campo.
+- Na alteração, o programa mostra os dados atuais e pede nome, telefone, e-mail e limite de novo. O CPF não é pedido, então não muda.
+- Na exclusão, o programa pede confirmação (S/N) antes de apagar.
 - O programa avisa e pede de novo quando:
-  - o CPF não tem 11 dígitos (pontos e traço são opcionais);
-  - o nome está em branco;
-  - o telefone não tem de 8 a 13 dígitos;
-  - o e-mail está em formato inválido;
-  - o limite de compras é negativo ou não é número (aceita vírgula ou ponto decimal).
-- Também avisa quando o cliente não é encontrado, o cadastro está vazio ou cheio (máximo de 100 clientes), ou há falha ao ler ou gravar o arquivo de dados.
+  - o CPF não tem 11 números (digite sem ponto e sem traço);
+  - o e-mail não tem `@` e `.`;
+  - o limite de compras é negativo ou não é número (use ponto decimal, ex.: 1500.50).
+- Também avisa quando a opção do menu não existe, o cliente não é encontrado, o cadastro está vazio ou cheio (máximo de 100 clientes), ou não é possível salvar o arquivo de dados.
 
 ## Organização do código
 
-- **Registros (`struct`):** `Cliente` guarda os dados de um cliente. `Cadastro` guarda o vetor de clientes e a quantidade cadastrada.
-- **Funções:** cada operação do CRUD tem a sua (`inserirCliente`, `listarClientes`, `pesquisarCliente`, `alterarCliente`, `excluirCliente`), além de funções de busca, leitura e validação de dados.
+- **Registro (`struct`):** `struct Cliente` guarda os dados de um cliente. Os clientes ficam no vetor `clientes`, e a variável `quantidade` diz quantos estão cadastrados.
+- **Funções:** cada operação do CRUD tem a sua (`inserirCliente`, `listarClientes`, `pesquisarCliente`, `alterarCliente`, `excluirCliente`), além de funções de busca (`buscarCliente`), leitura (`lerCPF`, `lerDados`) e validação (`cpfValido`, `emailValido`).
+- **Comentários:** o código tem comentários explicando o que cada parte faz.
 - **Persistência:** os dados são gravados no arquivo `clientes.dat` a cada alteração e carregados quando o programa abre.
 
 ## Como compilar e executar
